@@ -1,3 +1,4 @@
+
 package pe.test.exchange.infrastructure.external;
 
 import java.math.BigDecimal;
@@ -34,19 +35,34 @@ public class ExchangeRateProviderImpl implements ExchangeRateProvider {
     ) {
         ExchangeRateApiResponse response;
 
-    try {
-        response = apiClient.getLatestRates(
-        apiKey,
-        sourceCurrency.value());
-    } catch (FeignException e) {
-    throw new ExchangeRateUnavailableException(
-        "No se pudo consultar el servicio externo de tipo de cambio", e);
-    }
+        try {
+            response = apiClient.getLatestRates(
+                apiKey,
+                sourceCurrency.value()
+            );
+        } catch (FeignException e) {
+            int status = e.status();
+
+            if (status == -1 || status == 429
+                    || status == 503 || status == 504) {
+
+                throw new ExchangeRateUnavailableException(
+                    "El servicio de tipo de cambio no está disponible temporalmente",
+                    e
+                );
+            }
+
+            throw new InvalidExchangeRateException(
+                "Error al consultar el proveedor de tipo de cambio"
+            );
+        }
+
         if (response == null
                 || !"success".equals(response.result())
                 || response.conversionRates() == null) {
+
             throw new InvalidExchangeRateException(
-                "No se pudo obtener el tipo de cambio"
+                "Respuesta inválida del proveedor de tipo de cambio"
             );
         }
 

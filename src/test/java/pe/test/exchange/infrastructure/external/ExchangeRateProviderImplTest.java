@@ -56,8 +56,12 @@ class ExchangeRateProviderImplTest {
     @Test
     void shouldThrowExceptionWhenApiIsUnavailable() {
 
+    FeignException exception = mock(FeignException.class);
+
+    when(exception.status()).thenReturn(503);
+
     when(apiClient.getLatestRates("test-key", "USD"))
-        .thenThrow(mock(FeignException.class));
+    .thenThrow(exception);
 
     assertThrows(
         ExchangeRateUnavailableException.class,

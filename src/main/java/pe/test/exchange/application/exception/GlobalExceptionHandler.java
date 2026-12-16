@@ -8,7 +8,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-import feign.FeignException;
+import pe.test.exchange.domain.exception.ExchangeRateUnavailableException;
 import pe.test.exchange.domain.exception.InvalidAmountException;
 import pe.test.exchange.domain.exception.InvalidCurrencyException;
 import pe.test.exchange.domain.exception.InvalidExchangeRateException;
@@ -36,13 +36,12 @@ public class GlobalExceptionHandler {
                 "No se pudo obtener un tipo de cambio válido"));
     }
 
-    @ExceptionHandler(FeignException.class)
-    public ResponseEntity<Map<String, String>> handleFeign(
-            FeignException ex) {
+    @ExceptionHandler(ExchangeRateUnavailableException.class)
+    public ResponseEntity<Map<String, String>> handleServiceUnavailable(
+        ExchangeRateUnavailableException ex) {
 
-        return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
-            .body(Map.of("mensaje",
-                "Error al consultar el servicio de tipo de cambio"));
+    return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+        .body(Map.of("mensaje", ex.getMessage()));
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)

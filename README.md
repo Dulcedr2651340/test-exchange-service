@@ -501,4 +501,4 @@ Los fallos del proveedor externo fueron evaluados mediante pruebas unitarias con
 
 Desarrolladora Java Backend.
 
-Proyecto desarrollado como parte del desafío técnico de NTT DATA.
+Proyecto desarrollado como parte del desafío técnico de Reto IBK - NTT DATA.

@@ -2,76 +2,172 @@
 
 ## Descripción
 
-Microservicio en Java para consumir un servicio externo de tipo de cambio y exponer una API REST que permita convertir montos entre distintas monedas.
+Microservicio REST desarrollado en Java y Spring Boot que permite
+realizar conversiones entre distintas monedas, utilizando tipos
+de cambio obtenidos de un servicio externo mediante OpenFeign.
 
----
+Cada conversión exitosa se almacena en una base de datos H2.
 
-## Stack Tecnológico
+La solución aplica Domain-Driven Design (DDD), separación de
+responsabilidades, manejo centralizado de excepciones y pruebas
+automatizadas.
+
+## Stack tecnológico
 
 | Tecnología | Versión |
 |---|---|
-| Java | 17 |
+| Java | 21 |
 | Spring Boot | 4.0.6 |
 | Spring Cloud OpenFeign | 2025.1.1 |
-| H2 (base de datos en memoria) | Runtime |
 | Spring Data JPA | Incluido |
+| Hibernate | Incluido |
+| H2 | Base de datos en memoria |
 | Lombok | Incluido |
-| Maven | Wrapper incluido |
+| JUnit 5 | Pruebas automatizadas |
+| Mockito | Simulación de dependencias |
+| Maven | Maven Wrapper |
 
----
+## Arquitectura
 
-## Lo que ya está configurado
+El proyecto está organizado en tres capas siguiendo los
+principios de Domain-Driven Design (DDD).
 
-### Cliente HTTP externo (OpenFeign)
+### Domain
 
-El cliente Feign ya está implementado y apuntando a la API pública de tipo de cambio:
+Contiene las reglas de negocio y los modelos del dominio,
+independientes de los detalles de infraestructura.
 
-- **Interfaz:** `infrastructure/external/ExchangeRateApiClient.java`
-- **DTO de respuesta:** `infrastructure/external/dto/ExchangeRateApiResponse.java`
-- **API usada:** `https://v6.exchangerate-api.com/v6`
-- **Endpoint:** `GET /{apiKey}/latest/{baseCurrency}`
+- Entidades de dominio.
+- Value Objects inmutables mediante records.
+- Servicios de dominio.
+- Interfaces de repositorio.
+- Excepciones de negocio.
 
-La clase principal ya tiene habilitado `@EnableFeignClients`.
+### Application
 
-### Base de datos H2
+Orquesta los casos de uso y expone las operaciones mediante
+una API REST.
 
-Datasource, JPA y consola H2 listos en `application.yaml`:
+- Controllers.
+- Application Services.
+- DTOs de entrada y salida.
+- Mappers.
+- Manejo centralizado de excepciones.
 
-| Parámetro | Valor |
-|---|---|
-| JDBC URL | `jdbc:h2:mem:testdb` |
-| Usuario | `sa` |
-| Password | `password` |
-| Consola | `http://localhost:8080/h2-console` |
-| DDL | `update` (auto-creación de tablas) |
+### Infrastructure
 
-### Estructura de paquetes sugerida
+Contiene las implementaciones técnicas necesarias para
+la comunicación con servicios externos y la persistencia.
 
-```
+- Cliente HTTP OpenFeign.
+- Implementación del proveedor de tipo de cambio.
+- Entidades JPA.
+- Repositorios Spring Data JPA.
+- Mappers de persistencia.
+- Configuración de Spring.
+
+## Estructura del proyecto
+
+```text
 pe.test.exchange
 ├── domain
-│   ├── model           ← Entidades JPA
-│   ├── repository      ← Interfaces de repositorio
-│   ├── service         ← Contratos de dominio
-│   └── exception       ← Excepciones de dominio
+│   ├── model
+│   │   └── valueobject
+│   ├── repository
+│   ├── service
+│   └── exception
 ├── application
-│   ├── controller      ← Endpoints REST
-│   ├── service         ← Lógica de aplicación
-│   └── dto             ← Request / Response
+│   ├── controller
+│   ├── dto
+│   ├── exception
+│   ├── mapper
+│   └── service
 └── infrastructure
-    ├── external        ← Cliente Feign (YA IMPLEMENTADO)
-    └── persistence     ← Implementaciones de repositorio
+    ├── config
+    ├── external
+    │   └── dto
+    └── persistence
 ```
 
----
+## Requisitos previos
 
-## Lo que debes implementar
+- JDK 17 o superior compatible con el proyecto.
+- Git.
+- Conexión a Internet.
+- API Key válida de ExchangeRate-API.
 
-### 1. Endpoint de conversión
+No es necesario instalar Maven, ya que el proyecto incluye
+Maven Wrapper.
 
-Exponer `POST /api/conversion` con el siguiente contrato:
+## Configuración
 
-**Request:**
+Clonar el repositorio:
+
+```bash
+git clone https://github.com/Dulcedr2651340/test-exchange-service.git
+cd test-exchange-service
+```
+
+La API Key se configura mediante una variable de entorno
+para evitar exponer credenciales en el código fuente.
+
+### Windows - CMD
+
+```cmd
+set EXCHANGE_RATE_API_KEY=TU_API_KEY
+```
+
+### Windows - PowerShell
+
+```powershell
+$env:EXCHANGE_RATE_API_KEY="TU_API_KEY"
+```
+
+### Linux / macOS
+
+```bash
+export EXCHANGE_RATE_API_KEY="TU_API_KEY"
+```
+
+La configuración se encuentra en `application.yaml`:
+
+```yaml
+exchange-rate:
+  api:
+    base-url: https://v6.exchangerate-api.com/v6
+    key: ${EXCHANGE_RATE_API_KEY}
+```
+
+## Ejecución del proyecto
+
+### Windows
+
+```cmd
+.\mvnw.cmd spring-boot:run
+```
+
+### Linux / macOS
+
+```bash
+./mvnw spring-boot:run
+```
+
+La aplicación estará disponible en:
+
+http://localhost:8080
+
+## API REST
+
+### Conversión de moneda
+
+**Método:** POST
+
+**Endpoint:** `/api/conversion`
+
+**Content-Type:** `application/json`
+
+### Request
+
 ```json
 {
   "monto": 100,
@@ -80,51 +176,184 @@ Exponer `POST /api/conversion` con el siguiente contrato:
 }
 ```
 
-**Response:**
+### Response - 200 OK
+
 ```json
 {
   "monto": 100,
-  "montoConvertido": 370.00,
+  "montoConvertido": 347.9000,
   "monedaOrigen": "USD",
   "monedaDestino": "PEN",
-  "tipoCambio": 3.70
+  "tipoCambio": 3.4790
 }
 ```
 
-### 2. Integración con el cliente Feign existente
+El tipo de cambio y el monto convertido pueden variar
+según la información proporcionada por el servicio externo.
 
-Usar `ExchangeRateApiClient` para obtener el tipo de cambio real desde:
+## Integración externa
 
+Se utiliza ExchangeRate-API como proveedor de tipos de cambio.
+
+```text
+GET /{apiKey}/latest/{baseCurrency}
 ```
-https://v6.exchangerate-api.com/v6/{apiKey}/latest/{baseCurrency}
+
+La comunicación se realiza mediante Spring Cloud OpenFeign.
+
+El dominio define el contrato `ExchangeRateProvider`,
+cuya implementación se encuentra en infraestructura.
+
+Esto permite desacoplar las reglas de negocio del proveedor
+externo.
+
+## Reglas de negocio
+
+- El monto debe ser mayor a cero.
+- El monto no puede ser nulo.
+- Los códigos de moneda deben contener exactamente tres letras.
+- Los códigos de moneda se normalizan a mayúsculas.
+- El tipo de cambio debe ser mayor a cero.
+- Los cálculos monetarios utilizan BigDecimal.
+- Cada conversión exitosa se almacena en la base de datos.
+
+## Manejo de excepciones
+
+El manejo de errores se centraliza mediante
+`GlobalExceptionHandler`.
+
+### Ejemplo: monto inválido
+
+Request:
+
+```json
+{
+  "monto": -100,
+  "monedaOrigen": "USD",
+  "monedaDestino": "PEN"
+}
 ```
 
-La API key ya está configurada en `application.yaml` bajo `exchange-rate.api.key`.
+Response - 400 Bad Request:
 
-### 3. Persistencia
+```json
+{
+  "mensaje": "El monto debe ser mayor a cero"
+}
+```
 
-Almacenar cada conversión en H2 con los siguientes datos:
+### Ejemplo: código de moneda inválido
 
-- Monto original
-- Moneda origen / destino
-- Tipo de cambio aplicado
-- Monto convertido
-- Fecha de la operación
+Request:
 
----
+```json
+{
+  "monto": 100,
+  "monedaOrigen": "US",
+  "monedaDestino": "PEN"
+}
+```
 
-## Consideraciones de Diseño
+Response - 400 Bad Request:
 
-- Aplicar **Domain-Driven Design (DDD)** con separación clara de capas
-- Manejo adecuado de errores (moneda inválida, servicio externo no disponible)
-- Código limpio y mantenible
+```json
+{
+  "mensaje": "El código de moneda debe contener exactamente tres letras"
+}
+```
 
----
+## Persistencia
 
-## Cómo ejecutar
+Se utiliza H2 como base de datos en memoria y Spring Data JPA
+para almacenar las conversiones realizadas.
+
+La tabla `exchanges` contiene:
+
+| Campo | Descripción |
+|---|---|
+| id | Identificador UUID |
+| source_amount | Monto original |
+| source_currency | Moneda de origen |
+| target_currency | Moneda de destino |
+| exchange_rate | Tipo de cambio aplicado |
+| target_amount | Monto convertido |
+| created_at | Fecha y hora de la operación |
+
+### Consola H2
+
+http://localhost:8080/h2-console
+
+| Parámetro | Valor |
+|---|---|
+| JDBC URL | jdbc:h2:mem:testdb |
+| Usuario | sa |
+| Password | password |
+
+Consulta para visualizar las conversiones:
+
+```sql
+SELECT * FROM EXCHANGES;
+```
+
+Al tratarse de una base de datos en memoria, los registros
+no se conservan después de detener la aplicación.
+
+## Pruebas automatizadas
+
+Se implementaron pruebas utilizando JUnit 5 y Mockito.
+
+| Clase | Responsabilidad |
+|---|---|
+| MoneyTest | Validación de montos |
+| CurrencyCodeTest | Validación de códigos de moneda |
+| ExchangeRateTest | Validación del tipo de cambio |
+| ExchangeDomainServiceTest | Lógica de conversión |
+| ExchangeApplicationServiceTest | Orquestación y persistencia simulada |
+| ExchangeServiceApplicationTests | Carga del contexto de Spring Boot |
+
+### Ejecutar todas las pruebas
+
+Windows:
+
+```cmd
+.\mvnw.cmd clean verify
+```
+
+Linux / macOS:
 
 ```bash
-./mvnw spring-boot:run
+./mvnw clean verify
 ```
 
-La aplicación levanta en `http://localhost:8080`.
+### Resultado de la validación
+
+```text
+Tests run: 18
+Failures: 0
+Errors: 0
+Skipped: 0
+
+BUILD SUCCESS
+```
+
+Las pruebas unitarias no requieren consumir la API externa.
+
+## Consideraciones de diseño
+
+- Domain-Driven Design (DDD).
+- Principios SOLID.
+- Inversión de dependencias.
+- Inyección de dependencias por constructor.
+- Value Objects inmutables.
+- Separación entre entidades de dominio y entidades JPA.
+- Manejo centralizado de excepciones.
+- Protección de credenciales mediante variables de entorno.
+
+## Autora
+
+Dulce Consuelo Rosales Valverde
+
+Desarrolladora Java Backend
+
+Proyecto desarrollado como parte del desafío técnico
+de NTT DATA.

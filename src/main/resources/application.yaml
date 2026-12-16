@@ -17,6 +17,13 @@ spring:
       enabled: true
       path: /h2-console
 
+  cloud:
+    openfeign:
+      client:
+        config:
+          exchangeRateApi:
+            connectTimeout: 3000
+            readTimeout: 5000
 exchange-rate:
   api:
     base-url: https://v6.exchangerate-api.com/v6

@@ -5,6 +5,8 @@ import java.math.BigDecimal;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import feign.FeignException;
+import pe.test.exchange.domain.exception.ExchangeRateUnavailableException;
 import pe.test.exchange.domain.exception.InvalidExchangeRateException;
 import pe.test.exchange.domain.model.valueobject.CurrencyCode;
 import pe.test.exchange.domain.model.valueobject.ExchangeRate;
@@ -30,11 +32,16 @@ public class ExchangeRateProviderImpl implements ExchangeRateProvider {
         CurrencyCode sourceCurrency,
         CurrencyCode targetCurrency
     ) {
-        ExchangeRateApiResponse response = apiClient.getLatestRates(
-            apiKey,
-            sourceCurrency.value()
-        );
+        ExchangeRateApiResponse response;
 
+    try {
+        response = apiClient.getLatestRates(
+        apiKey,
+        sourceCurrency.value());
+    } catch (FeignException e) {
+    throw new ExchangeRateUnavailableException(
+        "No se pudo consultar el servicio externo de tipo de cambio", e);
+    }
         if (response == null
                 || !"success".equals(response.result())
                 || response.conversionRates() == null) {

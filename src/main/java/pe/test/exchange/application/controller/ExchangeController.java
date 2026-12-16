@@ -12,13 +12,13 @@ import pe.test.exchange.application.dto.ExchangeResponse;
 import pe.test.exchange.application.service.ExchangeApplicationService;
 
 @RestController
-@RequestMapping("/api/exchange")
+@RequestMapping("/api")
 @RequiredArgsConstructor
 public class ExchangeController {
     
     private final ExchangeApplicationService exchangeService;
 
-    @PostMapping
+    @PostMapping("/conversion")
     public ResponseEntity<ExchangeResponse> convert(
             @RequestBody ExchangeRequest request) {
 

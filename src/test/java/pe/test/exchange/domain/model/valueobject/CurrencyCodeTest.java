@@ -43,4 +43,10 @@ public class CurrencyCodeTest {
         assertThrows(InvalidCurrencyException.class,
             () -> new CurrencyCode(null));
     }
+
+    @Test
+    void shouldRejectUnknownCurrency() {
+        assertThrows(InvalidCurrencyException.class,
+        () -> new CurrencyCode("XYZ"));
+    }
 }

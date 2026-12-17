@@ -2,6 +2,9 @@
 package pe.test.exchange.infrastructure.external;
 
 import java.math.BigDecimal;
+import java.net.SocketTimeoutException;
+import pe.test.exchange.domain.exception.RateTimeoutException;
+import pe.test.exchange.domain.exception.UnsupportedCurrencyException;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -41,40 +44,26 @@ public class ExchangeRateProviderImpl implements ExchangeRateProvider {
                 sourceCurrency.value()
             );
         } catch (FeignException e) {
-            int status = e.status();
-
-            if (status == -1 || status == 429
-                    || status == 503 || status == 504) {
-
-                throw new ExchangeRateUnavailableException(
-                    "El servicio de tipo de cambio no está disponible temporalmente",
-                    e
-                );
+            if (e.status() == 504 || e.getCause() instanceof SocketTimeoutException) {
+                throw new RateTimeoutException();
             }
-
-            throw new InvalidExchangeRateException(
-                "Error al consultar el proveedor de tipo de cambio"
-            );
+            if (e.status() == 429 || e.status() == 503 || e.status() == 502
+                    || e.status() == 500 || e.status() == 408
+                    || (e.status() == -1 && !(e instanceof feign.codec.DecodeException))) {
+                // Feign incluye la clave en la URL de la excepción original.
+                throw new ExchangeRateUnavailableException("Proveedor no disponible", null);
+            }
+            throw new InvalidExchangeRateException("Error del proveedor");
         }
-
-        if (response == null
-                || !"success".equals(response.result())
-                || response.conversionRates() == null) {
-
-            throw new InvalidExchangeRateException(
-                "Respuesta inválida del proveedor de tipo de cambio"
-            );
+        if (response == null || !"success".equals(response.result())
+                || !sourceCurrency.value().equals(response.baseCode())
+                || response.conversionRates() == null || response.conversionRates().isEmpty()) {
+            throw new InvalidExchangeRateException("Respuesta inválida del proveedor");
         }
-
-        BigDecimal rate = response.conversionRates()
-                .get(targetCurrency.value());
-
-        if (rate == null) {
-            throw new InvalidExchangeRateException(
-                "Moneda de destino no disponible"
-            );
+        if (!response.conversionRates().containsKey(targetCurrency.value())) {
+            throw new UnsupportedCurrencyException();
         }
-
+        BigDecimal rate = response.conversionRates().get(targetCurrency.value());
         return new ExchangeRate(rate);
     }
 }

@@ -75,4 +75,17 @@ public class ExchangeApplicationServiceTest {
         verify(repository, times(1))
                 .save(any(Exchange.class));
     }
+
+    @Test
+    void providerFailureNeverReachesRepository() {
+        var repository = mock(ExchangeRepository.class);
+        var provider = mock(ExchangeRateProvider.class);
+        var service = new ExchangeApplicationService(repository, provider,
+                new ExchangeDomainService(), new ExchangeMapper());
+        var failure = new pe.test.exchange.domain.exception.ExchangeRateUnavailableException("test", null);
+        when(provider.getExchangeRate(any(), any())).thenThrow(failure);
+        org.junit.jupiter.api.Assertions.assertThrows(failure.getClass(),
+                () -> service.convert(new ExchangeRequest(BigDecimal.ONE, "USD", "PEN")));
+        org.mockito.Mockito.verifyNoInteractions(repository);
+    }
 }

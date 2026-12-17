@@ -69,4 +69,14 @@ public class ExchangeDomainServiceTest {
 
         assertEquals("USD", result.currency().value());
     }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({
+        "JPY, 2.5, 2", "USD, 1.005, 1.00", "PEN, 1.015, 1.02",
+        "KWD, 1.234500000000000001, 1.235"
+    })
+    void roundsOnlyFinalAmount(String code, BigDecimal rate, BigDecimal expected) {
+        Money source = new Money(BigDecimal.ONE, new CurrencyCode("EUR"));
+        assertEquals(expected, service.convert(source, new CurrencyCode(code), new ExchangeRate(rate)).amount());
+    }
 }

@@ -10,5 +10,8 @@ public record ExchangeRate(BigDecimal rate) {
         if(rate == null || rate.compareTo(BigDecimal.ZERO) <= 0){
             throw new InvalidExchangeRateException("No puede ser cero o negativo");
         }
+        if (!DecimalPrecision.fits(rate)) {
+            throw new InvalidExchangeRateException("Valor fuera de la precisión admitida");
+        }
     }
 }

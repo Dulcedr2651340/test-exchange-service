@@ -22,11 +22,30 @@ spring:
       client:
         config:
           exchangeRateApi:
-            connectTimeout: 3000
-            readTimeout: 5000
+            connectTimeout: 800
+            readTimeout: 1500
+            loggerLevel: none
 exchange-rate:
   api:
     base-url: https://v6.exchangerate-api.com/v6
     key: ${EXCHANGE_RATE_API_KEY}
 
+  protection:
+    retry:
+      attempts: 3
+      initial-delay: 150ms
+      multiplier: 2
+    circuit:
+      failure-rate-threshold: 50
+      sliding-window-size: 20
+      minimum-number-of-calls: 10
+      wait-duration-in-open-state: 30s
+      permitted-number-of-calls-in-half-open-state: 3
 
+    bulkhead:
+      max-concurrent-calls: 8
+      max-wait-duration: 0ms
+    rate:
+      limit-for-period: 30
+      limit-refresh-period: 1s
+      timeout-duration: 0ms

@@ -16,5 +16,8 @@ public record Money(BigDecimal amount, CurrencyCode currency) {
         if(currency == null){
             throw new InvalidCurrencyException("La moneda es obligatoria");
         }
+        if (!DecimalPrecision.fits(amount)) {
+            throw new InvalidAmountException("Valor fuera de la precisión admitida");
+        }
     }
 }

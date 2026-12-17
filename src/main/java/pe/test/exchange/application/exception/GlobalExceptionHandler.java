@@ -13,42 +13,61 @@ import pe.test.exchange.domain.exception.InvalidAmountException;
 import pe.test.exchange.domain.exception.InvalidCurrencyException;
 import pe.test.exchange.domain.exception.InvalidExchangeRateException;
 
+import pe.test.exchange.domain.exception.RateTimeoutException;
+import pe.test.exchange.domain.exception.UnsupportedCurrencyException;
+import org.springframework.web.ErrorResponse;
+
 @RestControllerAdvice
 public class GlobalExceptionHandler {
-    
-    @ExceptionHandler({
-        InvalidAmountException.class,
-        InvalidCurrencyException.class
-    })
-    public ResponseEntity<Map<String, String>> handleValidation(
-            RuntimeException ex) {
-
-        return ResponseEntity.badRequest()
-            .body(Map.of("mensaje", ex.getMessage()));
+    private ResponseEntity<Map<String, String>> error(HttpStatus status, String code, String message) {
+        return ResponseEntity.status(status).body(Map.of("codigo", code, "mensaje", message));
     }
 
-    @ExceptionHandler(InvalidExchangeRateException.class)
-    public ResponseEntity<Map<String, String>> handleExchangeRate(
-            InvalidExchangeRateException ex) {
-
-        return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
-            .body(Map.of("mensaje",
-                "No se pudo obtener un tipo de cambio válido"));
-    }
-
-    @ExceptionHandler(ExchangeRateUnavailableException.class)
-    public ResponseEntity<Map<String, String>> handleServiceUnavailable(
-        ExchangeRateUnavailableException ex) {
-
-    return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-        .body(Map.of("mensaje", ex.getMessage()));
+    @ExceptionHandler({InvalidAmountException.class, InvalidCurrencyException.class,
+            UnsupportedCurrencyException.class})
+    public ResponseEntity<?> validation(RuntimeException ex) {
+        return error(HttpStatus.BAD_REQUEST, "DATOS_INVALIDOS", ex.getMessage());
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
-    public ResponseEntity<Map<String, String>> handleInvalidJson(
-            HttpMessageNotReadableException ex) {
+    public ResponseEntity<?> json() {
+        return error(HttpStatus.BAD_REQUEST, "JSON_INVALIDO", "Solicitud JSON inválida");
+    }
 
-        return ResponseEntity.badRequest()
-            .body(Map.of("mensaje", "Solicitud JSON inválida"));
+    @ExceptionHandler(InvalidExchangeRateException.class)
+    public ResponseEntity<?> invalidRate() {
+        return error(HttpStatus.BAD_GATEWAY, "TASA_INVALIDA", "Respuesta inválida del proveedor");
+    }
+
+    @ExceptionHandler(RateTimeoutException.class)
+    public ResponseEntity<?> timeout() {
+        return error(HttpStatus.GATEWAY_TIMEOUT, "TIMEOUT", "Tiempo de espera agotado");
+    }
+
+    @ExceptionHandler({ExchangeRateUnavailableException.class,
+            io.github.resilience4j.circuitbreaker.CallNotPermittedException.class})
+    public ResponseEntity<?> unavailable() {
+        return error(HttpStatus.SERVICE_UNAVAILABLE, "SIN_TASA", "Proveedor no disponible");
+    }
+
+    @ExceptionHandler(io.github.resilience4j.ratelimiter.RequestNotPermitted.class)
+    public ResponseEntity<?> limited() {
+        return error(HttpStatus.TOO_MANY_REQUESTS, "LIMITE_EXCEDIDO", "Demasiadas solicitudes");
+    }
+
+    @ExceptionHandler(io.github.resilience4j.bulkhead.BulkheadFullException.class)
+    public ResponseEntity<?> busy() {
+        return error(HttpStatus.SERVICE_UNAVAILABLE, "SATURADO", "Capacidad temporalmente agotada");
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<?> unexpected(Exception ex) {
+        if (ex instanceof ErrorResponse webError) {
+            return ResponseEntity.status(webError.getStatusCode())
+                    .headers(webError.getHeaders())
+                    .body(Map.of("codigo", "HTTP_ERROR", "mensaje", "Solicitud no procesada"));
+        }
+        org.slf4j.LoggerFactory.getLogger(getClass()).error("Error de conversión {}", ex.getClass().getName());
+        return error(HttpStatus.INTERNAL_SERVER_ERROR, "ERROR_INTERNO", "Error interno");
     }
 }

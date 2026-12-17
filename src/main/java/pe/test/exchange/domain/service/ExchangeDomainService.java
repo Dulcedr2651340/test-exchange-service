@@ -1,6 +1,7 @@
 package pe.test.exchange.domain.service;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 
 import pe.test.exchange.domain.model.valueobject.CurrencyCode;
 import pe.test.exchange.domain.model.valueobject.ExchangeRate;
@@ -13,7 +14,8 @@ public class ExchangeDomainService {
         ExchangeRate exchangeRate
     ) {
         BigDecimal convertedAmount = sourceMoney.amount()
-                .multiply(exchangeRate.rate());
+                .multiply(exchangeRate.rate())
+                .setScale(targetCurrency.fractionDigits(), RoundingMode.HALF_EVEN);
 
         return new Money(convertedAmount, targetCurrency);
     }
